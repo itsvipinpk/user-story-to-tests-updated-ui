@@ -5,6 +5,7 @@ export interface GenerateRequest {
   description?: string
   additionalInfo?: string
   taskType?: 'standard' | 'comprehensive' | 'fast'
+  conversationId?: string
 }
 
 export interface JiraConnection {
@@ -37,4 +38,8 @@ export interface GenerateResponse {
   model?: string
   promptTokens: number
   completionTokens: number
+  conversationId: string
+  executionId: string
+  memoryRecordId: string
+  generatedAt: string
 }

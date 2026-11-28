@@ -22,6 +22,12 @@ Model attempts are logged in the backend terminal with the profile, provider/mod
 
 Copy `.env.example` to `.env`, add credentials for the providers you configure, and run `npm run dev`. The backend and frontend default to port 8090 for the API. If you change the backend port, set `VITE_API_BASE_URL` in `frontend/.env` to the matching API URL (for example `http://localhost:9000/api`) and restart Vite. The example file contains no credentials.
 
+## Persistent conversation memory
+
+The backend uses LangChain's `MongoDBChatMessageHistory` to retain conversation messages in MongoDB. Configure `MONGODB_URI` in the root `.env`; `MONGODB_DB_NAME` defaults to `rag_test_generator`, and `MONGODB_HISTORY_COLLECTION` defaults to `test_case_generation_history`. This dedicated collection stores the LangChain message history and a `generations` entry for each successful request, including the query, generated cases, conversation ID, execution ID, memory record ID, model usage, and generation timestamp. MongoDB must be reachable for generation requests to succeed.
+
+The frontend keeps its conversation ID in local storage so context continues after reloads or browser restarts. Use **New conversation** to start with a fresh ID and empty context.
+
 ## Validation
 
 Run `npm run typecheck` at the repository root and `npm run test --workspace=backend` for model selection and fallback tests.

@@ -2,6 +2,14 @@ import express from 'express'
 import { LangChainModelRouter, ModelConfigurationError } from '../llm/modelRouter'
 import { GenerateRequestSchema, GenerateResponseSchema, GenerateResponse } from '../schemas'
 import { SYSTEM_PROMPT, buildPrompt } from '../prompt'
+import { randomUUID } from 'crypto'
+import { MongoError } from 'mongodb'
+import {
+  formatConversationContext,
+  getConversationHistory,
+  MemoryConfigurationError,
+  persistGeneration
+} from '../memory'
 
 export const generateRouter = express.Router()
 
@@ -18,9 +26,16 @@ generateRouter.post('/', async (req: express.Request, res: express.Response): Pr
     }
 
     const request = validationResult.data
+    const conversationId = request.conversationId || randomUUID()
+    const executionId = randomUUID()
+    const memoryRecordId = randomUUID()
+    const history = await getConversationHistory(conversationId)
+    const previousMessages = await history.getMessages()
+    const conversationContext = formatConversationContext(previousMessages)
 
     // Build prompts
-    const userPrompt = buildPrompt(request)
+    const userQuery = buildPrompt(request)
+    const userPrompt = buildPrompt(request, conversationContext)
 
     const modelRouter = new LangChainModelRouter()
 
@@ -53,7 +68,30 @@ generateRouter.post('/', async (req: express.Request, res: express.Response): Pr
         ...responseValidation.data,
         model: modelResponse.model,
         promptTokens: modelResponse.promptTokens,
-        completionTokens: modelResponse.completionTokens
+        completionTokens: modelResponse.completionTokens,
+        conversationId,
+        executionId,
+        memoryRecordId,
+        generatedAt: new Date().toISOString()
+      }
+
+      try {
+        await persistGeneration(history, {
+          conversationId,
+          executionId,
+          memoryRecordId,
+          request,
+          userQuery,
+          generatedTestCases: responseValidation.data.cases,
+          model: modelResponse.model,
+          promptTokens: modelResponse.promptTokens,
+          completionTokens: modelResponse.completionTokens,
+          generatedAt: new Date(finalResponse.generatedAt)
+        })
+      } catch (memoryError) {
+        console.error('[Memory] Failed to persist the generated test cases and conversation history.')
+        res.status(503).json({ error: 'Test cases were generated but could not be saved. Check MongoDB configuration and try again.' })
+        return
       }
 
       res.json(finalResponse)
@@ -69,6 +107,15 @@ generateRouter.post('/', async (req: express.Request, res: express.Response): Pr
       return
     }
   } catch (error) {
+    if (error instanceof MemoryConfigurationError) {
+      res.status(503).json({ error: error.message })
+      return
+    }
+    if (error instanceof MongoError) {
+      console.error('[Memory] MongoDB is unavailable; verify the configured connection.')
+      res.status(503).json({ error: 'MongoDB is unavailable. Verify MONGODB_URI and database connectivity.' })
+      return
+    }
     console.error('Error in generate route:', error)
     res.status(500).json({
       error: 'Internal server error'

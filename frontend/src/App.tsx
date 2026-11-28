@@ -28,6 +28,14 @@ function App() {
     taskType: 'standard'
   })
   const [results, setResults] = useState<GenerateResponse | null>(null)
+  const [conversationId, setConversationId] = useState<string>(() => {
+    const storedId = window.localStorage.getItem('rag-test-generator-conversation-id')
+    if (storedId) return storedId
+
+    const newId = window.crypto.randomUUID()
+    window.localStorage.setItem('rag-test-generator-conversation-id', newId)
+    return newId
+  })
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
   const [expandedTestCases, setExpandedTestCases] = useState<Set<string>>(new Set())
@@ -149,7 +157,7 @@ function App() {
     setError(null)
 
     try {
-      const response = await generateTests(formData)
+      const response = await generateTests({ ...formData, conversationId })
       setResults(response)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate tests')
@@ -162,6 +170,13 @@ function App() {
     setResults(null)
     setError(null)
     setExpandedTestCases(new Set())
+  }
+
+  const handleNewConversation = () => {
+    const newId = window.crypto.randomUUID()
+    window.localStorage.setItem('rag-test-generator-conversation-id', newId)
+    setConversationId(newId)
+    handleReset()
   }
 
   return (
@@ -720,6 +735,7 @@ function App() {
         .results-meta { display: flex; flex-wrap: wrap; gap: 8px; }
         .meta-chip {
           font-size: 12.5px;
+          overflow-wrap: anywhere;
           color: var(--brand-darker);
           background: var(--brand-soft);
           border: 1px solid rgba(0,200,83,0.3);
@@ -1128,6 +1144,14 @@ function App() {
                   🔄 Reset
                 </button>
               )}
+              <button
+                type="button"
+                className="reset-btn"
+                onClick={handleNewConversation}
+                disabled={isLoading}
+              >
+                New conversation
+              </button>
             </div>
           </form>
 
@@ -1173,6 +1197,10 @@ function App() {
                       {results.promptTokens > 0 && (
                         <span className="meta-chip">Tokens: {results.promptTokens + results.completionTokens}</span>
                       )}
+                      <span className="meta-chip">Conversation: {results.conversationId}</span>
+                      <span className="meta-chip">Execution: {results.executionId}</span>
+                      <span className="meta-chip">Memory record: {results.memoryRecordId}</span>
+                      <span className="meta-chip">Generated: {new Date(results.generatedAt).toLocaleString()}</span>
                     </div>
                   </div>
 

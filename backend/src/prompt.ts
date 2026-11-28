@@ -30,13 +30,13 @@ Guidelines:
 
 Return ONLY the JSON object, no additional text or formatting.`
 
-export function buildPrompt(request: GenerateRequest): string {
-  const { storyTitle, acceptanceCriteria, description, additionalInfo } = request
+export function buildPrompt(request: GenerateRequest, conversationContext?: string): string {
+  const { storyTitle, summary, acceptanceCriteria, description, additionalInfo } = request
   
   let userPrompt = `Generate comprehensive test cases for the following user story:
 
 Story Title: ${storyTitle}
-
+${summary ? `\nSummary:\n${summary}\n` : ''}
 Acceptance Criteria:
 ${acceptanceCriteria}
 `
@@ -55,5 +55,11 @@ ${additionalInfo}
 
   userPrompt += `\nGenerate test cases covering positive scenarios, negative scenarios, edge cases, and any authorization or non-functional requirements as applicable. Return only the JSON response.`
 
-  return userPrompt
+  if (!conversationContext) return userPrompt
+
+  return `Previous conversation:
+${conversationContext}
+
+Use the prior conversation as context for the current request. The current request is:
+${userPrompt}`
 }
